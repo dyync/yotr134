@@ -984,6 +984,7 @@ def vip_generate(input_path,req_model,req_vers):
 
         global BACKEND_URL
         global VIP_URL
+        global VIP_UDEFAULT_IMAGERL
 
         # print(f'[vip_generate] starting ...')
         # logging.info(f'[vip_generate] starting ...')
@@ -1029,11 +1030,63 @@ def vip_generate(input_path,req_model,req_vers):
                 if res_json["result_status"] == 200:
                     return f'/usr/src/app/video/{res_json["result_data"]}',f'/usr/src/app/video/{res_json["result_data"]}'
                 else: 
-                    return f'{VIP_DEFAULT}',f'{VIP_DEFAULT}'
+                    return f'{DEFAULT_IMAGE}',f'{DEFAULT_IMAGE}'
             else:
                 print('[vip_generate] ERROR IMAGE SERVER DOWN!?')
                 logging.info('[vip_generate] ERROR IMAGE SERVER DOWN!?')
-                return f'{VIP_DEFAULT}',f'{VIP_DEFAULT}'
+                return f'{DEFAULT_IMAGE}',f'{DEFAULT_IMAGE}'
+
+    except Exception as e:
+        return f'Error: {e}'
+
+
+
+def vip_generate_oil(input_path,req_pinsel,req_radius):  
+    
+    try:
+
+        global BACKEND_URL
+        global VIP_URL
+        global DEFAULT_IMAGE
+
+        print(f'[vip_generate_oil] getting status ... ')
+        logging.info(f'[vip_generate_oil] getting status ... ')
+        
+        response = requests.post(f'{VIP_URL}', json={
+            "method": "status"
+        }, timeout=600)
+
+        if response.status_code == 200:          
+            print(f'[vip_generate_oil] >> got response == 200 ... building json ... {response}')
+            logging.info(f'[vip_generate_oil] >> got response == 200 ... building json ... {response}')
+            res_json = response.json()    
+            print(f'[vip_generate_oil] >> got res_json ... {res_json}')
+            logging.info(f'[vip_generate_oil] >> got res_json ... {res_json}')
+
+            if res_json["result_data"] == "ok":
+                print(f'[vip_generate_oil] >> status: "ok" ... starting to generate image .... ')
+                logging.info(f'[vip_generate_oil] >> status: "ok" ... starting to generate image .... ')
+      
+                response = requests.post(f'{VIP_URL}', json={
+                    "method": "oil",
+                    "req_path": input_path,
+                    "req_pinsel": req_pinsel,
+                    "req_radius": req_radius
+                })
+
+                print(f'[vip_generate_oil] >> got response #22222 == 200 ... building json ... {response}')
+                logging.info(f'[vip_generate_oil] >> got response #22222 == 200 ... building json ... {response}')
+                
+                res_json = response.json()
+                
+                if res_json["result_status"] == 200:
+                    return f'/usr/src/app/video/{res_json["result_data"]}',f'/usr/src/app/video/{res_json["result_data"]}'
+                else: 
+                    return f'{DEFAULT_IMAGE}',f'{DEFAULT_IMAGE}'
+            else:
+                print('[vip_generate_oil] ERROR IMAGE SERVER DOWN!?')
+                logging.info('[vip_generate_oil] ERROR IMAGE SERVER DOWN!?')
+                return f'{DEFAULT_IMAGE}',f'{DEFAULT_IMAGE}'
 
     except Exception as e:
         return f'Error: {e}'
@@ -2788,14 +2841,20 @@ def create_app():
         
                 with gr.Row() as row_video_generate:
                     btn_vip_generate = gr.Button("ERSTELLEN", variant="primary")
+                    btn_vip_generate_oil = gr.Button("OIL ERSTELLEN", variant="primary")
 
+                with gr.Row(visible=True) as row_vip_settings:
+                    with gr.Accordion("Oil Painting Controls", open=True):
+                        vip_cv2_oil_pinsel = gr.Slider(3, 15, value=7, step=1, label="Pinselgröße")
+                        vip_cv2_oil_radius = gr.Slider(5, 50, value=15, step=1, label="Pixel Radius")
+                        
                 with gr.Row(visible=True) as row_vip_settings:
                     with gr.Accordion(("Einstellungen"), open=False, visible=True) as acc_vip_settings:
                         vip_model=gr.Dropdown([
                             "amirgame197/Image-to-Drawing"
                         ], label="Modell Name", info="Wähle ein AI Model aus")
                         vip_ver_text = gr.Textbox(visible=True)
-                        vip_ver=gr.Radio(["Simple", "Complex"], value="Complex Lines", label="Select versiona")
+                        vip_ver=gr.Radio(["Simple Lines", "Complex Lines"], value="Complex Lines", label="Select version")
             
             
             
@@ -2818,6 +2877,20 @@ def create_app():
             ).then(
                 vip_generate,
                 [vip_image_input_path,vip_model,vip_ver_text],
+                [vip_output,vip_output_text]
+            )            
+            
+            btn_vip_generate_oil.click(
+                get_vip_image_path,
+                vip_image_input,
+                vip_image_input_path
+            ).then(
+                lambda: gr.update(visible=True), 
+                None, 
+                row_vip_out
+            ).then(
+                vip_generate_oil,
+                [vip_image_input_path,vip_cv2_oil_pinsel,vip_cv2_oil_radius],
                 [vip_output,vip_output_text]
             )
         

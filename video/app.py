@@ -11,11 +11,12 @@ from PIL import Image
 import torch
 import torch.nn as nn
 import torchvision.transforms as transforms
-
 import logging
 import numpy as np
 import re
 from datetime import datetime
+import sys
+import cv2
 
 # Alternative video export implementation
 try:
@@ -197,7 +198,7 @@ model1.eval()
 model2 = Generator(3, 1, 3)
 model2.load_state_dict(torch.load('model2.pth', map_location=torch.device('cpu')))
 model2.eval()
-#vip
+#vip bleistift
 def predict(input_img, ver):
     print(f'[/predict] input_img: {input_img}')
     print(f'[/predict] ver      : {ver}')
@@ -225,6 +226,26 @@ def predict(input_img, ver):
     
     return output_path
 
+#vip oil
+def cv2_oilpainting(input_img, pinsel, radius):
+    print(f'[/cv2_oilpainting] input_img: {input_img}')
+    print(f'[/cv2_oilpainting] pinsel      : {pinsel}')
+    print(f'[/cv2_oilpainting] radius      : {radius}')
+
+    bgr = cv2.imread(input_img)
+
+    try:
+        oil = cv2.xphoto.oilPainting(bgr, size=int(pinsel), dynRatio=int(radius))
+    except Exception as e:
+        print(f"[warn] xphoto.oilPainting unavailable, using edgePreservingFilter: {e}", file=sys.stderr)
+        oil = cv2.edgePreservingFilter(bgr, sigma_s=60, sigma_r=0.4)
+    output_path = f"output_{uuid.uuid4().hex[:8]}.png"
+
+    success = cv2.imwrite(output_path, oil)
+    if not success:
+        raise RuntimeError(f"Failed to save image to {output_path}")
+
+    return output_path
 
 
 
@@ -470,6 +491,33 @@ async def generatevip(request: Request):
             result = predict(
                 req_data["req_path"],
                 req_data["req_ver"]
+            )
+            print(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [go] result {result}')
+            logging.info(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [go] result {result}')
+            
+            return JSONResponse({"result_status": 200, "result_data": result})
+                    
+        if req_data["method"] == "oil":
+            print(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [go] trying to generate oil...')
+            logging.info(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [go] trying to generate oil...')
+
+
+            req_image_path = prompt_to_filename(req_data["image_prompt"])
+
+            print(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [go] req_data["req_path"]: {req_data["req_path"]}')
+            logging.info(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [go] req_data["req_path"]: {req_data["req_path"]}')
+
+            print(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [go] req_data["req_pinsel"]: {req_data["req_pinsel"]}')
+            logging.info(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [go] req_data["req_pinsel"]: {req_data["req_pinsel"]}')
+
+            print(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [go] req_data["req_radius"]: {req_data["req_radius"]}')
+            logging.info(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [go] req_data["req_radius"]: {req_data["req_radius"]}')
+
+            
+            result = cv2_oilpainting(
+                req_data["req_path"],
+                req_data["req_pinsel"],
+                req_data["req_radius"]
             )
             print(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [go] result {result}')
             logging.info(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [go] result {result}')
